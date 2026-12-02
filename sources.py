@@ -17,10 +17,10 @@ import os
 from datetime import datetime, timezone
 from typing import Any
 
-import duckdb
 import requests
 import streamlit as st
 import yaml
+from lab_connectors.duckdb import safe_connect
 from lab_connectors.gcs.paths import CLEAN_BUCKET, https_url
 from lab_connectors.registry import to_url_slug
 from requests.adapters import HTTPAdapter
@@ -276,7 +276,10 @@ def load_inventory_report() -> dict[str, Any]:
 
 def verify_parquet(slug: str, year: int) -> dict[str, Any]:
     path = https_url("clean", "clean_parquet", slug=slug, year=year)
-    with duckdb.connect() as con:
+    # `duckdb.connect()` grezza ignora `DCL_CLIENT_NAME` (custom_user_agent si
+    # imposta solo alla connessione): le letture della dashboard risultavano
+    # anonime nei usage log GCS.
+    with safe_connect() as con:
         df = con.sql("SELECT COUNT(*) AS records FROM read_parquet(?)", params=[path]).df()
     return {"slug": slug, "year": year, "records": int(df["records"].iloc[0])}
 
