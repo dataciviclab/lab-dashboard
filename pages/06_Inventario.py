@@ -6,6 +6,7 @@ import pandas as pd
 import streamlit as st
 
 from sources import (
+    coverage_stats,
     data_freshness_note,
     load_catalog_signals,
     load_radar,
@@ -41,16 +42,25 @@ tot_inv = summary.get("tot_inventory_items", 0)
 tot_scored = summary.get("tot_scored_items", 0)
 tot_reachable = summary.get("tot_reachable", 0)
 tot_in_use = summary.get("tot_datasets_in_use", 0)
-coverage_pct = round(tot_scored / tot_inv * 100, 1) if tot_inv else 0
+stats = coverage_stats(dash_list)
+if stats["groups_total"]:
+    coverage_pct = stats["coverage_probed_pct"]
+    probed = stats["groups_probed"]
+    total = stats["groups_total"]
+    reachable = stats["groups_reachable"]
+    reach_pct = stats["reachability_pct"]
+else:
+    # Artifact precedenti a H5: fallback sui totali del summary.
+    coverage_pct = round(tot_scored / tot_inv * 100, 1) if tot_inv else 0
+    probed = tot_scored
+    total = tot_inv
+    reachable = tot_reachable
+    reach_pct = round(tot_reachable / tot_scored * 100, 1) if tot_scored else 0
 
 col_c1, col_c2, col_c3, col_c4 = st.columns(4)
 col_c1.metric("📦 Items inventario", f"{tot_inv:,}")
-col_c2.metric("🔍 Items scored", f"{tot_scored:,}", f"{coverage_pct}% coverage")
-col_c3.metric(
-    "✅ Raggiungibili",
-    f"{tot_reachable:,}",
-    f"{round(tot_reachable / tot_scored * 100, 1) if tot_scored else 0}%",
-)
+col_c2.metric("🔍 Gruppi probed", f"{probed:,} / {total:,}", f"{coverage_pct}%")
+col_c3.metric("✅ Raggiungibili", f"{reachable:,} / {probed:,}", f"{reach_pct}%")
 col_c4.metric("🧩 Dataset in uso", f"{tot_in_use:,}")
 
 st.markdown("---")

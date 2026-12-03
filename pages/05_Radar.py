@@ -80,7 +80,14 @@ dash_list = so_dash.get("sources", [])
 ssl_issues = [s for s in sources if s.get("ssl_issue")]
 red_sources = [s for s in sources if (s.get("red_streak") or 0) > 0]
 inventory_changed = [d for d in dash_list if d.get("verdict") == "INVENTORY_CHANGED"]
-low_readiness = [d for d in dash_list if (d.get("avg_readiness") or 10) < 4]
+low_readiness = [
+    d
+    for d in dash_list
+    if d.get("readiness_applicable") is not False
+    and d.get("avg_readiness") is not None
+    and d["avg_readiness"] < 4
+]
+readiness_missing = [d for d in dash_list if d.get("readiness_applicable") is False]
 
 attenzioni = []
 if ssl_issues:
@@ -99,6 +106,8 @@ if low_readiness:
     )
     extra = f" (+{len(low_readiness) - 8})" if len(low_readiness) > 8 else ""
     attenzioni.append(f"🔴 **Readiness bassa (<4)**: {dettaglio}{extra}")
+if readiness_missing:
+    attenzioni.append(f"⚪ **Readiness n/d**: {len(readiness_missing)} fonti senza schema CSV")
 
 if attenzioni:
     for a in attenzioni:

@@ -316,3 +316,29 @@ def signals_by_source(signals: list[dict[str, Any]]) -> dict[str, dict[str, Any]
         if key:
             mapped[str(key)] = signal
     return mapped
+
+
+def coverage_stats(sources: list[dict[str, Any]]) -> dict[str, Any]:
+    """Aggrega copertura probed e readiness dalle righe dashboard SO.
+
+    Con artifact H5 usa `groups_probed/groups_total`; con artifact vecchi
+    restituisce `groups_total=0` così la pagina usa il fallback legacy.
+    """
+    groups_total = sum(int(s.get("groups_total") or 0) for s in sources)
+    groups_probed = sum(int(s.get("groups_probed") or 0) for s in sources)
+    groups_reachable = sum(int(s.get("reachable") or 0) for s in sources)
+    readiness_applicable = sum(1 for s in sources if s.get("readiness_applicable") is True)
+    readiness_missing = sum(1 for s in sources if s.get("readiness_applicable") is False)
+    return {
+        "groups_total": groups_total,
+        "groups_probed": groups_probed,
+        "groups_reachable": groups_reachable,
+        "coverage_probed_pct": (
+            round(groups_probed / groups_total * 100, 1) if groups_total else None
+        ),
+        "reachability_pct": (
+            round(groups_reachable / groups_probed * 100, 1) if groups_probed else None
+        ),
+        "readiness_applicable": readiness_applicable,
+        "readiness_missing": readiness_missing,
+    }

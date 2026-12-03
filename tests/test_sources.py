@@ -475,3 +475,32 @@ def test_signals_by_source_prefers_legacy_source_key():
     assert set(mapped) == {"anac", "inps"}
     assert mapped["anac"]["signal_type"] == "missing_data"
     assert mapped["inps"]["signal_type"] == "inventory change"
+
+
+def test_coverage_stats_new_artifacts():
+    """Aggrega probed/total e reachable/probed dalle righe H5."""
+    from sources import coverage_stats
+
+    stats = coverage_stats(
+        [
+            {"groups_total": 100, "groups_probed": 5, "reachable": 5, "readiness_applicable": True},
+            {"groups_total": 10, "groups_probed": 2, "reachable": 2, "readiness_applicable": False},
+        ]
+    )
+
+    assert stats["groups_total"] == 110
+    assert stats["groups_probed"] == 7
+    assert stats["coverage_probed_pct"] == 6.4
+    assert stats["reachability_pct"] == 100.0
+    assert stats["readiness_applicable"] == 1
+    assert stats["readiness_missing"] == 1
+
+
+def test_coverage_stats_legacy_artifacts():
+    """Senza groups_total la pagina deve usare il fallback legacy."""
+    from sources import coverage_stats
+
+    stats = coverage_stats([{"scored_items": 5, "inventory_items": 40}])
+    assert stats["groups_total"] == 0
+    assert stats["coverage_probed_pct"] is None
+    assert stats["reachability_pct"] is None

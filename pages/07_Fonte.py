@@ -68,13 +68,24 @@ n_scored = sc.get("total_scored", dash.get("scored_items"))
 n_reachable = sc.get("reachable", dash.get("reachable"))
 avg_read = sc.get("avg_readiness", dash.get("avg_readiness"))
 n_use = dash.get("datasets_in_use")
+groups_total = sc.get("groups_total", dash.get("groups_total"))
+groups_probed = sc.get("groups_probed", dash.get("groups_probed"))
+readiness_applicable = sc.get("readiness_applicable", dash.get("readiness_applicable"))
 
 col1, col2, col3, col4, col5 = st.columns(5)
 col1.metric("Radar", radar_status)
 col2.metric("Items inventario", f"{n_items:,}" if n_items else "—")
-col3.metric("Scored", f"{n_scored:,}" if n_scored else "—")
-col4.metric("Raggiungibili", f"{n_reachable:,}" if n_reachable else "—")
-col5.metric("Readiness", f"{avg_read:g}" if avg_read is not None else "—")
+col3.metric("Gruppi checked", f"{n_scored:,}" if n_scored else "—")
+col4.metric(
+    "Raggiungibili",
+    f"{n_reachable:,} / {groups_probed:,}"
+    if groups_probed is not None
+    else (f"{n_reachable:,}" if n_reachable else "—"),
+)
+col5.metric(
+    "Readiness",
+    "n/d" if readiness_applicable is False else (f"{avg_read:g}" if avg_read is not None else "—"),
+)
 
 # ── Inventory + drift vs baseline ──────────────────────────────────
 st.subheader("Inventario")
@@ -112,8 +123,15 @@ if formats:
 # ── Source check ───────────────────────────────────────────────────
 st.subheader("Source check")
 
-coverage_pct = sc.get("coverage_pct")
-st.metric("Coverage scored", f"{coverage_pct}%" if coverage_pct is not None else "—")
+coverage_pct = sc.get("coverage_probed_pct", sc.get("coverage_pct"))
+if groups_total:
+    st.metric(
+        "Coverage probed",
+        f"{coverage_pct}%" if coverage_pct is not None else "—",
+        f"{groups_probed or 0:,} / {groups_total:,} gruppi",
+    )
+else:
+    st.metric("Coverage scored", f"{coverage_pct}%" if coverage_pct is not None else "—")
 
 top = sc.get("top_items", [])
 if top:
