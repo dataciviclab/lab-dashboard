@@ -310,6 +310,8 @@ def signals_by_source(signals: list[dict[str, Any]]) -> dict[str, dict[str, Any]
     """
     mapped: dict[str, dict[str, Any]] = {}
     for signal in signals:
+        # source_id: compatibilità con artifact precedenti a source-observatory#456.
+        # Da rimuovere quando il payload pubblicato usa solo `source`.
         key = signal.get("source") or signal.get("source_id")
         if key:
             mapped[str(key)] = signal
