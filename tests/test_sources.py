@@ -458,3 +458,20 @@ class TestDeSlug:
         assert de_slug("istat_housing_crowding") == "housing-crowding"
         assert de_slug("mit_incidentalita_mensile") == "mit-incidentalita"
         assert de_slug("popolazione_istat_comunale_2019_2025") == "popolazione-istat"
+
+
+def test_signals_by_source_prefers_legacy_source_key():
+    """`catalog_signals` usa `source`; `source_id` resta accettato per artifact vecchi."""
+    from sources import signals_by_source
+
+    mapped = signals_by_source(
+        [
+            {"source": "anac", "signal_type": "missing_data"},
+            {"source_id": "inps", "signal_type": "inventory change"},
+            {"signal_type": "no signal"},
+        ]
+    )
+
+    assert set(mapped) == {"anac", "inps"}
+    assert mapped["anac"]["signal_type"] == "missing_data"
+    assert mapped["inps"]["signal_type"] == "inventory change"

@@ -11,6 +11,7 @@ from sources import (
     load_radar,
     load_sources_dashboard,
     load_sources_registry,
+    signals_by_source,
 )
 
 st.title("📦 Inventario")
@@ -32,7 +33,7 @@ signals_list = catalog_signals.get("signals", [])
 
 radar_map = {s["id"]: s for s in sources}
 dash_map = {d["source_id"]: d for d in dash_list}
-signals_map = {sig.get("source_id", ""): sig for sig in signals_list}
+signals_map = signals_by_source(signals_list)
 
 # ── KPI aggregati (dal report v2) ─────────────────────────────────
 summary = dashboard.get("summary", {})

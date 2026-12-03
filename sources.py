@@ -300,3 +300,17 @@ def data_freshness_note() -> None:
     if _LAST_FETCH:
         t = max(_LAST_FETCH.values())
         st.caption(f"📡 Dati caricati: {t.strftime('%d/%m/%Y %H:%M')} UTC")
+
+
+def signals_by_source(signals: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Mappa i segnali SO per `source_id`.
+
+    Il contratto legacy usa ``source``; ``source_id`` resta accettato per
+    artifact vecchi. La chiave vuota viene scartata.
+    """
+    mapped: dict[str, dict[str, Any]] = {}
+    for signal in signals:
+        key = signal.get("source") or signal.get("source_id")
+        if key:
+            mapped[str(key)] = signal
+    return mapped
