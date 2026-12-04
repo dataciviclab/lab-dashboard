@@ -18,12 +18,14 @@ from sources import (
     load_analyses,
     load_catalog,
     load_catalog_signals,
+    load_datasets_by_source,
     load_explorer_datasets,
     load_operational_topics,
     load_radar,
     load_signals,
     load_source_health,
     load_sources_registry,
+    load_usage,
 )
 
 # ── Mock data ─────────────────────────────────────────────────────────────────
@@ -285,6 +287,44 @@ class TestLoadCatalog:
         with patch("sources._fetch_json", side_effect=Exception("fail")):
             result = load_catalog()
         assert result == {"datasets": []}
+
+
+@pytest.mark.contract
+class TestLoadUsage:
+    """Contratto: `usage` è ACB-owned, con fallback sui datasets."""
+
+    def test_returns_usage_from_topic_index(self):
+        topic = {
+            **_MOCK_TOPIC_INDEX,
+            "usage": {"ANAC": {"n_datasets": 2, "n_published": 1, "tracked": True}},
+        }
+        with patch("sources._fetch_json", return_value=topic):
+            usage = load_usage()
+        assert usage["ANAC"] == {"n_datasets": 2, "n_published": 1, "tracked": True}
+
+    def test_falls_back_to_datasets_when_usage_missing(self):
+        with patch("sources._fetch_json", return_value=_MOCK_TOPIC_INDEX):
+            usage = load_usage()
+        assert usage["ANAC"]["n_datasets"] == 2
+        assert usage["Agenzia delle Entrate"]["n_datasets"] == 1
+        assert usage["ANAC"]["tracked"] is False  # mock senza `sources`
+
+    def test_fallback_includes_tracked_source_without_datasets(self):
+        topic = {**_MOCK_TOPIC_INDEX, "sources": {"INPS": {"name": "INPS"}}}
+        with patch("sources._fetch_json", return_value=topic):
+            usage = load_usage()
+        assert usage["INPS"] == {"n_datasets": 0, "n_published": 0, "tracked": True}
+
+
+@pytest.mark.contract
+class TestLoadDatasetsBySource:
+    """Contratto: la lista dataset per fonte viene da topic_index.datasets."""
+
+    def test_returns_grouped_datasets(self):
+        with patch("sources._fetch_json", return_value=_MOCK_TOPIC_INDEX):
+            data = load_datasets_by_source()
+        assert len(data["ANAC"]) == 2
+        assert data["ANAC"][0]["slug"] == "anac_bandi_gara"
 
 
 @pytest.mark.contract
