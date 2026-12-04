@@ -87,6 +87,38 @@ def load_topic_index() -> dict[str, Any]:
 
 
 @st.cache_data(ttl=300, show_spinner=False)
+def load_usage() -> dict[str, dict[str, Any]]:
+    """Uso per fonte — da `topic_index.usage` (ACB), con fallback sui datasets.
+
+    ACB calcola il conteggio dai propri dataset; il dashboard non legge più
+    `datasets_in_use` da SO. Il fallback copre il rollout, quando il branch
+    `context` pubblica ancora un topic_index senza `usage`.
+    """
+    ti = load_topic_index()
+    usage = ti.get("usage")
+    if isinstance(usage, dict) and usage:
+        return usage
+
+    sources = ti.get("sources") or {}
+    datasets = ti.get("datasets") or {}
+    computed: dict[str, dict[str, Any]] = {}
+    for source_id in sorted(set(datasets) | set(sources)):
+        entries = datasets.get(source_id) or []
+        computed[str(source_id)] = {
+            "n_datasets": len(entries),
+            "n_published": sum(1 for ds in entries if ds.get("published")),
+            "tracked": source_id in sources,
+        }
+    return computed
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def load_datasets_by_source() -> dict[str, list[dict[str, Any]]]:
+    """Dataset per source_id — da `topic_index.datasets` (ACB)."""
+    return load_topic_index().get("datasets") or {}
+
+
+@st.cache_data(ttl=300, show_spinner=False)
 def load_workspace_triage() -> dict[str, Any]:
     try:
         return _fetch_json(WORKSPACE_TRIAGE_URL)

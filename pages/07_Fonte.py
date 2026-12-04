@@ -1,8 +1,8 @@
 """
 Scheda fonte — deep-dive per singola fonte del Source Observatory.
-Consuma source_reports/{source_id}.json (report v1):
-health, inventory (con drift vs baseline), source_check, datasets_in_use,
-signals, operational_verdict.
+Consuma source_reports/{source_id}.json (report v1) per health, inventory,
+source_check e signals; dataset e uso vengono dal topic_index ACB
+(`datasets`/`usage`).
 """
 
 import pandas as pd
@@ -11,10 +11,12 @@ import streamlit as st
 from sources import (
     data_freshness_note,
     de_slug,
+    load_datasets_by_source,
     load_explorer_datasets,
     load_source_report,
     load_sources_dashboard,
     load_sources_registry,
+    load_usage,
 )
 
 st.title("🔍 Scheda fonte")
@@ -22,6 +24,8 @@ st.title("🔍 Scheda fonte")
 # ── Selezione fonte ────────────────────────────────────────────────
 registry = load_sources_registry()
 dashboard = load_sources_dashboard()
+usage = load_usage()
+datasets_by_source = load_datasets_by_source()
 dash_map = {d["source_id"]: d for d in dashboard.get("sources", [])}
 
 source_ids = sorted(registry.keys())
@@ -67,7 +71,7 @@ n_items = inventory.get("total_items", dash.get("inventory_items"))
 n_scored = sc.get("total_scored", dash.get("scored_items"))
 n_reachable = sc.get("reachable", dash.get("reachable"))
 avg_read = sc.get("avg_readiness", dash.get("avg_readiness"))
-n_use = dash.get("datasets_in_use")
+n_use = (usage.get(selected) or {}).get("n_datasets", 0)
 groups_total = sc.get("groups_total", dash.get("groups_total"))
 groups_probed = sc.get("groups_probed", dash.get("groups_probed"))
 readiness_applicable = sc.get("readiness_applicable", dash.get("readiness_applicable"))
@@ -170,14 +174,15 @@ if formato_aperto:
 # ── Dataset in uso (bridge fonte → catalogo) ───────────────────────
 st.subheader("Dataset in uso")
 
-datasets_use = report.get("datasets_in_use", [])
+datasets_use = sorted(datasets_by_source.get(selected, []), key=lambda ds: ds.get("slug", ""))
 if datasets_use:
     explorer_slugs = load_explorer_datasets()
 
     for ds in datasets_use:
         slug = ds.get("slug", "?")
-        status = ds.get("status", "?")
-        badge = "✅ published" if status == "published" else f"⚪ {status}"
+        # ACB non porta lo status del source report: il dataset è in_use per
+        # definizione; `published` resta disponibile per il link Explorer.
+        badge = "⚪ in_use"
         de = de_slug(slug)
         if de in explorer_slugs:
             st.markdown(
@@ -197,5 +202,8 @@ if signals:
         st.write(f"- **{s.get('result', '?')}** — {s.get('detail', '')}")
 
 st.markdown("---")
-st.caption(f"Report: source-observatory/data/reports/source_reports/{selected}.json")
+st.caption(
+    "Health: source-observatory/data/reports/source_reports/"
+    f"{selected}.json · Dataset/uso: ACB topic_index.json"
+)
 data_freshness_note()

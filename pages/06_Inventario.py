@@ -12,6 +12,7 @@ from sources import (
     load_radar,
     load_sources_dashboard,
     load_sources_registry,
+    load_usage,
     signals_by_source,
 )
 
@@ -27,6 +28,7 @@ dashboard = load_sources_dashboard()
 radar = load_radar()
 registry = load_sources_registry()
 catalog_signals = load_catalog_signals()
+usage = load_usage()
 
 sources = radar.get("sources", [])
 dash_list = dashboard.get("sources", [])
@@ -41,7 +43,7 @@ summary = dashboard.get("summary", {})
 tot_inv = summary.get("tot_inventory_items", 0)
 tot_scored = summary.get("tot_scored_items", 0)
 tot_reachable = summary.get("tot_reachable", 0)
-tot_in_use = summary.get("tot_datasets_in_use", 0)
+tot_in_use = sum((usage.get(src_id) or {}).get("n_datasets", 0) for src_id in registry)
 stats = coverage_stats(dash_list)
 if stats["groups_total"]:
     coverage_pct = stats["coverage_probed_pct"]
@@ -62,6 +64,14 @@ col_c1.metric("📦 Items inventario", f"{tot_inv:,}")
 col_c2.metric("🔍 Gruppi probed", f"{probed:,} / {total:,}", f"{coverage_pct}%")
 col_c3.metric("✅ Raggiungibili", f"{reachable:,} / {probed:,}", f"{reach_pct}%")
 col_c4.metric("🧩 Dataset in uso", f"{tot_in_use:,}")
+
+untracked = [u for u in usage.values() if not u.get("tracked")]
+if untracked:
+    n_untracked = sum((u.get("n_datasets") or 0) for u in untracked)
+    st.caption(
+        f"{n_untracked:,} dataset in {len(untracked)} source_id non tracciate da SO "
+        "non entrano nel KPI (ACB le conta in `usage`)."
+    )
 
 st.markdown("---")
 
@@ -120,7 +130,7 @@ for src_id, src_data in registry.items():
         segnale = "—"
 
     verdict = dash.get("verdict", src_data.get("verdict", "?"))
-    n_use = dash.get("datasets_in_use")
+    n_use = (usage.get(src_id) or {}).get("n_datasets", 0)
     readiness = dash.get("avg_readiness")
 
     table_rows.append(
