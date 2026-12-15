@@ -6,6 +6,7 @@ Contratto: i loader ACB producono dict/list strutturati da topic_index.json
   I loader SO diretti mantengono il comportamento legacy.
 """
 
+import copy
 import json
 from unittest.mock import MagicMock, patch
 
@@ -354,6 +355,32 @@ class TestLoadSignals:
             result = load_signals()
         assert "pipeline_state" in result
         assert result["pipeline_state"]["summary"]["total"] == 100
+
+    def test_merges_multiple_checks_per_dataset(self):
+        """Più regole sullo stesso dataset: nessuna deve sparire."""
+        topic = copy.deepcopy(_MOCK_TOPIC_INDEX)
+        topic["checks"].append(
+            {
+                "repo": "appalti-pubblici",
+                "id": "anac_smartcig",
+                "rule": "missing_primary_key",
+                "status": "error",
+                "detail": "clean.validate.primary_key assente",
+                "action": "dichiarare la chiave",
+            }
+        )
+
+        def _fetch(url):
+            return topic if url.endswith("topic_index.json") else _MOCK_WORKSPACE_TRIAGE
+
+        with patch("sources._fetch_json", side_effect=_fetch):
+            result = load_signals()
+        signal = {s["id"]: s for s in result["signals"]}["anac_smartcig"]
+        assert signal["status"] == "error"  # il più severo vince
+        assert signal["check_count"] == 2
+        assert len(signal["checks"]) == 2
+        assert "nessun mart" in signal["detail"]
+        assert "primary_key" in signal["detail"]
 
 
 @pytest.mark.contract
