@@ -150,22 +150,46 @@ def load_signals() -> dict[str, Any]:
     ogni dataset (era il 16% senza informazione).
     """
     topic_index = load_topic_index()
-    checks = {c.get("id"): c for c in topic_index.get("checks") or [] if isinstance(c, dict)}
+    checks_by_id: dict[str, list[dict[str, Any]]] = {}
+    for check in topic_index.get("checks") or []:
+        if not isinstance(check, dict):
+            continue
+        checks_by_id.setdefault(str(check.get("id") or ""), []).append(check)
+
     signals = []
     for entries in (topic_index.get("datasets") or {}).values():
         for ds in entries or []:
             slug = ds.get("slug")
             if not slug:
                 continue
-            check = checks.get(slug) or {}
+            dataset_checks = checks_by_id.get(slug, [])
+            statuses = {str(c.get("status") or "") for c in dataset_checks}
+            if "error" in statuses:
+                status = "error"
+            elif "warn" in statuses:
+                status = "warn"
+            else:
+                status = "ok"
+            details = [str(c.get("detail") or "") for c in dataset_checks if c.get("detail")]
+            actions = [str(c.get("action") or "") for c in dataset_checks if c.get("action")]
             run = ds.get("last_run") or {}
             signals.append(
                 {
                     "id": slug,
                     "label": slug,
-                    "status": check.get("status", "ok"),
-                    "detail": check.get("detail", ""),
-                    "action": check.get("action", ""),
+                    "status": status,
+                    "detail": "; ".join(dict.fromkeys(details)),
+                    "action": "; ".join(dict.fromkeys(actions)),
+                    "check_count": len(dataset_checks),
+                    "checks": [
+                        {
+                            "rule": c.get("rule", ""),
+                            "status": c.get("status", ""),
+                            "detail": c.get("detail", ""),
+                            "action": c.get("action", ""),
+                        }
+                        for c in dataset_checks
+                    ],
                     "run": {
                         "year": run.get("year"),
                         "started_at": run.get("at"),
