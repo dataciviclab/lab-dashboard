@@ -5,8 +5,7 @@ streamlit>=1.62.0
 altair>=6.2.2
 pandas>=3.0.5
 duckdb>=1.5.5
-requests>=2.34.2
 pyyaml>=6.0.3
 
-# Path contract GCS — vedere lab-connectors/gcs/paths.py
-lab-connectors[duckdb] @ git+https://github.com/dataciviclab/lab-connectors.git
+# Path contract GCS — API pubblica lab_connectors.gcs
+lab-connectors[duckdb]==0.22.0

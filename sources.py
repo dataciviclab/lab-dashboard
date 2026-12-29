@@ -7,8 +7,8 @@ Architettura:
                         catalog signals, inventory report.
   GCS DuckDB — verify parquet.
 
-I path GCS seguono il path contract canonico definito in:
-    lab-connectors/lab_connectors/gcs/paths.py  (paths.json)
+I path GCS seguono il path contract canonico esposto da ``lab_connectors.gcs``
+(``paths.json``).
 """
 
 from __future__ import annotations
@@ -17,14 +17,12 @@ import os
 from datetime import datetime, timezone
 from typing import Any
 
-import requests
 import streamlit as st
 import yaml
 from lab_connectors.duckdb import safe_connect
-from lab_connectors.gcs.paths import CLEAN_BUCKET, https_url
+from lab_connectors.gcs import CLEAN_BUCKET, https_url, public_url
+from lab_connectors.http import HttpClient, ResponseLike
 from lab_connectors.registry import to_url_slug
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
 
 # Identità nei usage log GCS: senza, le letture della dashboard risultano
 # `duckdb/vX python/3.12`, indistinguibili da build, MCP o script.
@@ -38,36 +36,34 @@ ACB_BASE = "https://raw.githubusercontent.com/dataciviclab/agent-context-builder
 TOPIC_INDEX_URL = f"{ACB_BASE}/topic_index.json"
 WORKSPACE_TRIAGE_URL = f"{ACB_BASE}/workspace_triage.json"
 SO_BASE = "https://raw.githubusercontent.com/dataciviclab/source-observatory/main"
-GCS_BASE = f"https://storage.googleapis.com/{CLEAN_BUCKET}"
+INVENTORY_REPORT_URL = public_url(
+    f"gs://{CLEAN_BUCKET}/catalog_inventory/catalog_inventory_report.json"
+)
 
-# ── HTTP session ──────────────────────────────────────────────────────────────
+# ── HTTP client ───────────────────────────────────────────────────────────────
 _LAST_FETCH: dict[str, datetime] = {}
 
-_HTTP = requests.Session()
-_HTTP.mount(
-    "https://",
-    HTTPAdapter(
-        max_retries=Retry(total=3, backoff_factor=0.5, status_forcelist=[500, 502, 503, 504])
-    ),
-)
-_HTTP.mount(
-    "http://",
-    HTTPAdapter(
-        max_retries=Retry(total=3, backoff_factor=0.5, status_forcelist=[500, 502, 503, 504])
-    ),
-)
+_HTTP = HttpClient(timeout=15, max_retries=3, retry_backoff=0.5, use_session=True)
+
+
+def _get(url: str) -> ResponseLike:
+    """GET via lab-connectors; alza un errore leggibile su rete o HTTP >= 400."""
+    result = _HTTP.get(url)
+    if not result.is_ok or result.response is None:
+        raise RuntimeError(str(result.err or "HTTP request failed"))
+    if result.response.status_code >= 400:
+        raise RuntimeError(f"HTTP {result.response.status_code}")
+    return result.response
 
 
 def _fetch_json(url: str) -> Any:
-    r = _HTTP.get(url, timeout=15)
-    r.raise_for_status()
+    r = _get(url)
     _LAST_FETCH[url] = datetime.now(timezone.utc)
     return r.json()
 
 
 def _fetch_yaml(url: str) -> dict:
-    r = _HTTP.get(url, timeout=15)
-    r.raise_for_status()
+    r = _get(url)
     _LAST_FETCH[url] = datetime.now(timezone.utc)
     return yaml.safe_load(r.text) or {}
 
@@ -319,7 +315,7 @@ def load_catalog_signals() -> dict[str, Any]:
 @st.cache_data(ttl=600, show_spinner=False)
 def load_inventory_report() -> dict[str, Any]:
     try:
-        return _fetch_json(f"{GCS_BASE}/catalog_inventory/catalog_inventory_report.json")
+        return _fetch_json(INVENTORY_REPORT_URL)
     except Exception as e:
         st.error(f"❌ Inventory report non disponibile: {e}")
         return {}

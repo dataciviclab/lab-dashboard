@@ -8,9 +8,11 @@ Contratto: i loader ACB producono dict/list strutturati da topic_index.json
 
 import copy
 import json
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
+from lab_connectors.http import HttpResult
+from lab_connectors.testing import fake_response
 
 from sources import (
     _fetch_json,
@@ -206,26 +208,14 @@ _MOCK_WORKSPACE_TRIAGE = {
 
 
 def _resp(data, status=200):
-    m = MagicMock()
-    m.status_code = status
-    m.json.return_value = data
-    m.text = json.dumps(data)
-    if status >= 400:
-        m.raise_for_status.side_effect = Exception(f"HTTP {status}")
-    else:
-        m.raise_for_status.return_value = None
-    return m
+    return HttpResult(
+        response=fake_response(status, json_data=data, text=json.dumps(data)),
+        err=None,
+    )
 
 
 def _yaml_resp(text, status=200):
-    m = MagicMock()
-    m.status_code = status
-    m.text = text
-    if status >= 400:
-        m.raise_for_status.side_effect = Exception(f"HTTP {status}")
-    else:
-        m.raise_for_status.return_value = None
-    return m
+    return HttpResult(response=fake_response(status, text=text), err=None)
 
 
 # ── _fetch_json ─────────────────────────────────────────────────────────────
@@ -244,6 +234,22 @@ class TestFetchJson:
         with patch("sources._HTTP.get", return_value=_resp({}, status=500)):
             with pytest.raises(Exception, match="HTTP 500"):
                 _fetch_json(self.URL)
+
+    def test_network_error(self):
+        result = HttpResult(response=None, err=RuntimeError("connection refused"))
+        with patch("sources._HTTP.get", return_value=result):
+            with pytest.raises(RuntimeError, match="connection refused"):
+                _fetch_json(self.URL)
+
+
+def test_inventory_report_url_uses_public_lc_api():
+    from lab_connectors.gcs import CLEAN_BUCKET, public_url
+
+    import sources
+
+    assert sources.INVENTORY_REPORT_URL == public_url(
+        f"gs://{CLEAN_BUCKET}/catalog_inventory/catalog_inventory_report.json"
+    )
 
 
 # ── _fetch_yaml ─────────────────────────────────────────────────────────────

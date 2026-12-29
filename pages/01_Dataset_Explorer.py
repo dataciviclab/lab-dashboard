@@ -3,7 +3,7 @@
 import altair as alt
 import pandas as pd
 import streamlit as st
-from lab_connectors.gcs.paths import https_url
+from lab_connectors.gcs import https_url
 
 from sources import data_freshness_note, load_catalog, verify_parquet
 
