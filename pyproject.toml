@@ -17,7 +17,7 @@ dependencies = [
     "pandas>=3.0.5",
     "duckdb>=1.5.5",
     "pyyaml>=6.0.3",
-    "lab-connectors[duckdb]==0.22.0",
+    "lab-connectors[duckdb]==0.22.1",
 ]
 
 [project.optional-dependencies]
