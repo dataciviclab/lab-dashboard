@@ -8,4 +8,4 @@ duckdb>=1.5.5
 pyyaml>=6.0.3
 
 # Path contract GCS — API pubblica lab_connectors.gcs
-lab-connectors[duckdb]==0.22.0
+lab-connectors[duckdb] @ git+https://github.com/dataciviclab/lab-connectors.git
